@@ -1,6 +1,65 @@
-@TeamTaskBoard.Api_HostAddress = http://localhost:5265
+@baseUrl = http://localhost:5265
+@token = PASTE_FIREBASE_ID_TOKEN_HERE
+@projectId = 1
+@taskId = 1
 
-GET {{TeamTaskBoard.Api_HostAddress}}/weatherforecast/
+### 1. Database health check (Development only, no auth required)
+GET {{baseUrl}}/api/health/database
 Accept: application/json
 
-###
+### 2. List signed-in user's projects
+GET {{baseUrl}}/api/projects
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### 3. Create a project
+POST {{baseUrl}}/api/projects
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Sprint 1 Board",
+  "description": "Core tasks for this week"
+}
+
+### 4. List tasks for a project (with optional status, priority, search, page, pageSize)
+GET {{baseUrl}}/api/projects/{{projectId}}/tasks?priority=High&search=API&page=1&pageSize=20
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### 5. Create a task inside a project
+POST {{baseUrl}}/api/projects/{{projectId}}/tasks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Finish login integration",
+  "description": "Verify Firebase Bearer tokens on every API call",
+  "status": "To Do",
+  "priority": "High",
+  "dueDate": "2026-12-25",
+  "assignee": "teammate@example.com"
+}
+
+### 6. Update a task (including moving status between To Do, In Progress, Done)
+PUT {{baseUrl}}/api/tasks/{{taskId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Finish login integration",
+  "description": "Verified end-to-end with React frontend",
+  "status": "In Progress",
+  "priority": "High",
+  "dueDate": "2026-12-25",
+  "assignee": "teammate@example.com"
+}
+
+### 7. Delete a task
+DELETE {{baseUrl}}/api/tasks/{{taskId}}
+Authorization: Bearer {{token}}
+
+### 8. Overdue tasks report grouped by assignee (single SQL JOIN + GROUP BY)
+GET {{baseUrl}}/api/reports/overdue-by-user
+Authorization: Bearer {{token}}
+Accept: application/json
