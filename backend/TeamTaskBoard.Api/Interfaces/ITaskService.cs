@@ -5,7 +5,7 @@ namespace TeamTaskBoard.Api.Interfaces;
 
 public interface ITaskService
 {
-    Task<List<TaskResponseDto>> GetTasksAsync(
+    Task<List<TaskResponseDto>?> GetTasksAsync(
         int projectId,
         string firebaseUid,
         string? status,
