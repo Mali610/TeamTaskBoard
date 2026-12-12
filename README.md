@@ -12,16 +12,17 @@ Signed-in users can create projects, manage tasks across **To Do**, **In Progres
 TeamTaskBoard/
 ├── backend/
 │   ├── .env.example
-│   └── TeamTaskBoard.Api/
-│       ├── Controllers/     # HTTP endpoints only (no DB code)
-│       ├── Services/        # Business logic, ownership checks & queries
-│       ├── Interfaces/      # Service contracts for DI
-│       ├── DTOs/            # Request/response shapes & validation
-│       ├── Models/          # EF Core entities (User, Project, TaskItem)
-│       ├── Data/            # AppDbContext (MySQL Fluent API mapping)
-│       ├── Extensions/      # ClaimsPrincipal Firebase UID/email helpers
-│       ├── Program.cs       # DI, JWT Bearer auth, CORS, error handling
-│       └── TeamTaskBoard.Api.http
+│   ├── TeamTaskBoard.Api/
+│   │   ├── Controllers/     # HTTP endpoints only (no DB code)
+│   │   ├── Services/        # Business logic, ownership checks & queries
+│   │   ├── Interfaces/      # Service contracts for DI
+│   │   ├── DTOs/            # Request/response shapes & validation
+│   │   ├── Models/          # EF Core entities (User, Project, TaskItem)
+│   │   ├── Data/            # AppDbContext (MySQL Fluent API mapping)
+│   │   ├── Extensions/      # ClaimsPrincipal Firebase UID/email helpers
+│   │   ├── Program.cs       # DI, JWT Bearer auth, CORS, error handling
+│   │   └── TeamTaskBoard.Api.http
+│   └── TeamTaskBoard.Api.Tests/ # xUnit unit tests for TaskService
 ├── frontend/
 │   ├── .env.example
 │   └── src/
@@ -91,6 +92,12 @@ pnpm --dir frontend dev
 
 Open `http://localhost:5173`, sign up with an email and password, create a project, and start managing tasks.
 
+### 4. Run Backend Unit Tests (xUnit)
+
+```powershell
+dotnet test backend/TeamTaskBoard.Api.Tests
+```
+
 ---
 
 ## Environment Variables
@@ -156,7 +163,7 @@ Errors across the API use one consistent JSON format: `{ "error": "...", "detail
 
 ## Known Gaps & What I Would Do Next
 
-- **Automated tests:** Add xUnit unit tests for `TaskService` (ownership checks, due-date validation) and React Testing Library component tests for `TaskFormModal`.
+- **Frontend tests:** Add React Testing Library component tests for `TaskFormModal` and `ProjectBoardPage` (backend xUnit service tests are already included).
 - **Pagination metadata:** Return `{ items, totalCount, page, pageSize }` from `GET /api/projects/{id}/tasks` so the UI knows the exact total page count.
 - **Drag-and-drop:** Add drag-and-drop between Kanban columns in addition to the status dropdown.
 - **Firestore security rules:** Tighten Firestore rules further by verifying task ownership (e.g., via custom claims or backend-signed tokens) rather than only checking `request.auth != null`.

@@ -6,8 +6,8 @@ USE team_task_board;
 
 -- Sample users
 INSERT IGNORE INTO users (id, firebase_uid, email) VALUES
-  (1, 'seed-firebase-uid-alice', 'alice@example.com'),
-  (2, 'seed-firebase-uid-bob',   'bob@example.com');
+  (1, 'seed-firebase-uid-amal',  'amal@example.com'),
+  (2, 'seed-firebase-uid-kasun', 'kasun@example.com');
 
 -- Sample projects
 INSERT IGNORE INTO projects (id, owner_id, name, description) VALUES
@@ -19,7 +19,7 @@ INSERT IGNORE INTO projects (id, owner_id, name, description) VALUES
 INSERT IGNORE INTO tasks (id, project_id, title, description, status, priority, due_date, assignee) VALUES
   (1, 1, 'Design landing page hero',
       'Create responsive hero banner and CTA section.',
-      'Done', 'High', DATE_SUB(CURDATE(), INTERVAL 5 DAY), 'alice@example.com'),
+      'Done', 'High', DATE_SUB(CURDATE(), INTERVAL 5 DAY), 'amal@example.com'),
 
   (2, 1, 'Fix mobile navigation menu',
       'Menu overlaps content on screens smaller than 400px.',
@@ -35,7 +35,7 @@ INSERT IGNORE INTO tasks (id, project_id, title, description, status, priority, 
 
   (5, 2, 'Configure Firebase JWT verification',
       'Validate Bearer tokens against Firebase project issuer.',
-      'Done', 'High', DATE_SUB(CURDATE(), INTERVAL 3 DAY), 'alice@example.com'),
+      'Done', 'High', DATE_SUB(CURDATE(), INTERVAL 3 DAY), 'amal@example.com'),
 
   (6, 2, 'Add overdue tasks SQL report',
       'Single JOIN + GROUP BY query for manager summary.',
@@ -47,4 +47,4 @@ INSERT IGNORE INTO tasks (id, project_id, title, description, status, priority, 
 
   (8, 3, 'Set up staging database backup',
       'Daily mysqldump cron job for staging MySQL.',
-      'To Do', 'Medium', DATE_SUB(CURDATE(), INTERVAL 2 DAY), 'bob@example.com');
+      'To Do', 'Medium', DATE_SUB(CURDATE(), INTERVAL 2 DAY), 'kasun@example.com');
