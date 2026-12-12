@@ -1,0 +1,26 @@
+﻿# .NET build files
+**/bin/
+**/obj/
+
+# Node.js dependencies
+**/node_modules/
+
+# Frontend build output
+**/dist/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# IDE files
+.vs/
+.idea/
+.vscode/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
