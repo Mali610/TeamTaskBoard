@@ -1,11 +1,13 @@
-
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TeamTaskBoard.Api.DTOs;
+using TeamTaskBoard.Api.Extensions;
 using TeamTaskBoard.Api.Interfaces;
 
 namespace TeamTaskBoard.Api.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/projects")]
 public class ProjectsController : ControllerBase
 {
@@ -20,14 +22,13 @@ public class ProjectsController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetProjects()
     {
-        // Temporary development identity.
-        // Replace this with the verified Firebase UID
-        // after Firebase authentication is implemented.
-        const string firebaseUid = "test-firebase-uid-001";
+        var firebaseUid = User.GetFirebaseUid();
+        if (string.IsNullOrEmpty(firebaseUid))
+        {
+            return Unauthorized(new { error = "Invalid token: missing user ID." });
+        }
 
-        var projects = await _projectService.GetProjectsAsync(
-            firebaseUid
-        );
+        var projects = await _projectService.GetProjectsAsync(firebaseUid);
 
         return Ok(projects);
     }
@@ -37,28 +38,20 @@ public class ProjectsController : ControllerBase
     public async Task<IActionResult> CreateProject(
         [FromBody] CreateProjectDto dto)
     {
-        // Temporary development identity.
-        // Replace this with the verified Firebase UID
-        // after Firebase authentication is implemented.
-        const string firebaseUid = "test-firebase-uid-001";
+        var firebaseUid = User.GetFirebaseUid();
+        if (string.IsNullOrEmpty(firebaseUid))
+        {
+            return Unauthorized(new { error = "Invalid token: missing user ID." });
+        }
+
+        var email = User.GetEmail();
 
         var project = await _projectService.CreateProjectAsync(
             firebaseUid,
+            email,
             dto
         );
 
-        if (project == null)
-        {
-            return NotFound(new
-            {
-                message = "User not found."
-            });
-        }
-
-        return CreatedAtAction(
-            nameof(GetProjects),
-            new { id = project.Id },
-            project
-        );
+        return Created($"/api/projects/{project.Id}", project);
     }
 }

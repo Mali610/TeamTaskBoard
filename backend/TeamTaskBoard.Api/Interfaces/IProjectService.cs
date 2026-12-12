@@ -9,8 +9,9 @@ public interface IProjectService
         string firebaseUid
     );
 
-    Task<ProjectResponseDto?> CreateProjectAsync(
+    Task<ProjectResponseDto> CreateProjectAsync(
         string firebaseUid,
+        string email,
         CreateProjectDto dto
     );
 }

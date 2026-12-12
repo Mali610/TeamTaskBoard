@@ -1,13 +1,33 @@
-
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using TeamTaskBoard.Api.Data;
 using TeamTaskBoard.Api.Interfaces;
 using TeamTaskBoard.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Register API controllers.
-builder.Services.AddControllers();
+// Register API controllers with one consistent JSON validation error shape.
+builder.Services.AddControllers()
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        options.InvalidModelStateResponseFactory = context =>
+        {
+            var details = context.ModelState
+                .Where(kvp => kvp.Value?.Errors.Count > 0)
+                .ToDictionary(
+                    kvp => kvp.Key,
+                    kvp => kvp.Value!.Errors.Select(e => e.ErrorMessage).ToArray()
+                );
+
+            return new BadRequestObjectResult(new
+            {
+                error = "Validation failed.",
+                details
+            });
+        };
+    });
 
 // Configure MySQL database connection.
 var connectionString = builder.Configuration
@@ -23,14 +43,88 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     )
 );
 
+// Configure Firebase ID token verification (JWT Bearer).
+var firebaseProjectId = builder.Configuration["Firebase:ProjectId"]
+    ?? builder.Configuration["FIREBASE_PROJECT_ID"];
+
+if (string.IsNullOrWhiteSpace(firebaseProjectId))
+{
+    throw new InvalidOperationException(
+        "Firebase:ProjectId configuration is missing."
+    );
+}
+
+var firebaseIssuer = $"https://securetoken.google.com/{firebaseProjectId}";
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.Authority = firebaseIssuer;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = firebaseIssuer,
+            ValidateAudience = true,
+            ValidAudience = firebaseProjectId,
+            ValidateLifetime = true
+        };
+        options.Events = new JwtBearerEvents
+        {
+            OnChallenge = async context =>
+            {
+                context.HandleResponse();
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                context.Response.ContentType = "application/json";
+                await context.Response.WriteAsJsonAsync(new
+                {
+                    error = "Unauthorized. Please provide a valid Firebase ID token."
+                });
+            }
+        };
+    });
+
+builder.Services.AddAuthorization();
+
+// Configure CORS so the React frontend can call this API.
+var allowedOrigins = builder.Configuration
+    .GetSection("Cors:AllowedOrigins")
+    .Get<string[]>()
+    ?? ["http://localhost:5173"];
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("FrontendPolicy", policy =>
+    {
+        policy.WithOrigins(allowedOrigins)
+            .AllowAnyHeader()
+            .AllowAnyMethod();
+    });
+});
+
 // Register application services.
 builder.Services.AddScoped<IProjectService, ProjectService>();
 builder.Services.AddScoped<ITaskService, TaskService>();
+builder.Services.AddScoped<IReportService, ReportService>();
 
 // Register OpenAPI.
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+
+// Return a consistent JSON error for unexpected server exceptions.
+app.UseExceptionHandler(errorApp =>
+{
+    errorApp.Run(async context =>
+    {
+        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        context.Response.ContentType = "application/json";
+        await context.Response.WriteAsJsonAsync(new
+        {
+            error = "An unexpected error occurred."
+        });
+    });
+});
 
 // Development endpoints.
 if (app.Environment.IsDevelopment())
@@ -43,7 +137,10 @@ if (app.Environment.IsDevelopment())
 
         return connected
             ? Results.Ok(new { status = "Connected" })
-            : Results.Problem("Database connection failed.");
+            : Results.Json(
+                new { error = "Database connection failed." },
+                statusCode: StatusCodes.Status503ServiceUnavailable
+            );
     });
 }
 
@@ -53,6 +150,8 @@ if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
+app.UseCors("FrontendPolicy");
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();

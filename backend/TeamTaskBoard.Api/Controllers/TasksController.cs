@@ -1,18 +1,16 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TeamTaskBoard.Api.DTOs;
+using TeamTaskBoard.Api.Extensions;
 using TeamTaskBoard.Api.Interfaces;
 
 namespace TeamTaskBoard.Api.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api")]
 public class TasksController : ControllerBase
 {
-    // Temporary development identity.
-    // Replace this with the verified Firebase UID
-    // after Firebase authentication is implemented.
-    private const string TempFirebaseUid = "test-firebase-uid-001";
-
     private readonly ITaskService _taskService;
 
     public TasksController(ITaskService taskService)
@@ -30,9 +28,15 @@ public class TasksController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20)
     {
+        var firebaseUid = User.GetFirebaseUid();
+        if (string.IsNullOrEmpty(firebaseUid))
+        {
+            return Unauthorized(new { error = "Invalid token: missing user ID." });
+        }
+
         var tasks = await _taskService.GetTasksAsync(
             projectId,
-            TempFirebaseUid,
+            firebaseUid,
             status,
             priority,
             search,
@@ -42,7 +46,7 @@ public class TasksController : ControllerBase
 
         if (tasks == null)
         {
-            return NotFound(new { message = "Project not found." });
+            return NotFound(new { error = "Project not found." });
         }
 
         return Ok(tasks);
@@ -54,24 +58,30 @@ public class TasksController : ControllerBase
         int projectId,
         [FromBody] CreateTaskDto dto)
     {
+        var firebaseUid = User.GetFirebaseUid();
+        if (string.IsNullOrEmpty(firebaseUid))
+        {
+            return Unauthorized(new { error = "Invalid token: missing user ID." });
+        }
+
         try
         {
             var task = await _taskService.CreateTaskAsync(
                 projectId,
-                TempFirebaseUid,
+                firebaseUid,
                 dto
             );
 
             if (task == null)
             {
-                return NotFound(new { message = "Project not found." });
+                return NotFound(new { error = "Project not found." });
             }
 
             return Created($"/api/tasks/{task.Id}", task);
         }
         catch (ArgumentException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { error = ex.Message });
         }
     }
 
@@ -81,24 +91,30 @@ public class TasksController : ControllerBase
         int id,
         [FromBody] CreateTaskDto dto)
     {
+        var firebaseUid = User.GetFirebaseUid();
+        if (string.IsNullOrEmpty(firebaseUid))
+        {
+            return Unauthorized(new { error = "Invalid token: missing user ID." });
+        }
+
         try
         {
             var task = await _taskService.UpdateTaskAsync(
                 id,
-                TempFirebaseUid,
+                firebaseUid,
                 dto
             );
 
             if (task == null)
             {
-                return NotFound(new { message = "Task not found." });
+                return NotFound(new { error = "Task not found." });
             }
 
             return Ok(task);
         }
         catch (ArgumentException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { error = ex.Message });
         }
     }
 
@@ -106,14 +122,17 @@ public class TasksController : ControllerBase
     [HttpDelete("tasks/{id:int}")]
     public async Task<IActionResult> DeleteTask(int id)
     {
-        var deleted = await _taskService.DeleteTaskAsync(
-            id,
-            TempFirebaseUid
-        );
+        var firebaseUid = User.GetFirebaseUid();
+        if (string.IsNullOrEmpty(firebaseUid))
+        {
+            return Unauthorized(new { error = "Invalid token: missing user ID." });
+        }
+
+        var deleted = await _taskService.DeleteTaskAsync(id, firebaseUid);
 
         if (!deleted)
         {
-            return NotFound(new { message = "Task not found." });
+            return NotFound(new { error = "Task not found." });
         }
 
         return NoContent();

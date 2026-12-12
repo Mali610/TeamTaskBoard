@@ -32,24 +32,37 @@ public class ProjectService : IProjectService
             .ToListAsync();
     }
 
-    public async Task<ProjectResponseDto?> CreateProjectAsync(
+    public async Task<ProjectResponseDto> CreateProjectAsync(
         string firebaseUid,
+        string email,
         CreateProjectDto dto)
     {
         var user = await _context.Users
             .FirstOrDefaultAsync(u => u.FirebaseUid == firebaseUid);
 
-        // The user must exist in our MySQL database.
+        // Auto-register verified Firebase users in MySQL on first use.
         if (user == null)
         {
-            return null;
+            user = new User
+            {
+                FirebaseUid = firebaseUid,
+                Email = string.IsNullOrWhiteSpace(email)
+                    ? $"{firebaseUid}@firebase.local"
+                    : email.Trim(),
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _context.Users.Add(user);
+            await _context.SaveChangesAsync();
         }
 
         var project = new Project
         {
             OwnerId = user.Id,
             Name = dto.Name.Trim(),
-            Description = dto.Description?.Trim(),
+            Description = string.IsNullOrWhiteSpace(dto.Description)
+                ? null
+                : dto.Description.Trim(),
             CreatedAt = DateTime.UtcNow
         };
 
