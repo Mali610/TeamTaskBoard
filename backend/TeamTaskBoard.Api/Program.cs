@@ -39,7 +39,7 @@ var connectionString = builder.Configuration
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseMySql(
         connectionString,
-        ServerVersion.AutoDetect(connectionString)
+        new MySqlServerVersion(new Version(8, 0, 36))
     )
 );
 
@@ -86,11 +86,17 @@ builder.Services
 
 builder.Services.AddAuthorization();
 
-// Configure CORS so the React frontend can call this API.
-var allowedOrigins = builder.Configuration
-    .GetSection("Cors:AllowedOrigins")
-    .Get<string[]>()
-    ?? ["http://localhost:5173"];
+// Configure CORS so the React frontend (local Vite or deployed Vercel) can call this API.
+var corsEnv = builder.Configuration["CORS_ALLOWED_ORIGINS"];
+var allowedOrigins = !string.IsNullOrWhiteSpace(corsEnv)
+    ? corsEnv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Select(o => o.TrimEnd('/'))
+        .ToArray()
+    : (builder.Configuration
+        .GetSection("Cors:AllowedOrigins")
+        .Get<string[]>() ?? ["http://localhost:5173"])
+        .Select(o => o.TrimEnd('/'))
+        .ToArray();
 
 builder.Services.AddCors(options =>
 {
@@ -126,6 +132,9 @@ app.UseExceptionHandler(errorApp =>
     });
 });
 
+// Lightweight health endpoint for cloud hosting health checks (Render/Railway).
+app.MapGet("/api/health", () => Results.Ok(new { status = "Healthy" }));
+
 // Development endpoints.
 if (app.Environment.IsDevelopment())
 {
@@ -142,12 +151,6 @@ if (app.Environment.IsDevelopment())
                 statusCode: StatusCodes.Status503ServiceUnavailable
             );
     });
-}
-
-// HTTPS redirection outside development.
-if (!app.Environment.IsDevelopment())
-{
-    app.UseHttpsRedirection();
 }
 
 app.UseCors("FrontendPolicy");
